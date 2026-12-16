@@ -37,6 +37,7 @@
   let ws = null;
   let state = { participants: [], assignmentsReady: false, you: null };
   let reconnectTimer = null;
+  let autoRevealPending = false;
 
   // ---------- identidad ----------
 
@@ -110,6 +111,17 @@
     els.joinView.classList.toggle("hidden", joined);
     els.mainView.classList.toggle("hidden", !joined);
     if (joined) els.addInput.value = "";
+    maybeAutoReveal();
+  }
+
+  function maybeAutoReveal() {
+    if (!autoRevealPending || !state.you) return;
+    const recipient = state.you.recipient;
+    if (!recipient || state.you.revealed) return;
+    autoRevealPending = false;
+    els.revealName.textContent = recipient.name;
+    openModal(els.revealModal);
+    send({ t: "reveal", participantId: state.you.id });
   }
 
   function hintFor(count, ready) {
@@ -196,6 +208,7 @@
         chip.title = `Unirme como ${p.name}`;
         chip.addEventListener("click", () => {
           if (send({ t: "join", name: p.name })) {
+            autoRevealPending = true;
             toast(`Uniéndote como ${p.name}…`);
           }
         });
@@ -281,7 +294,10 @@
       toast("Ese nombre ya está en el intercambio.", true);
       return;
     }
-    if (send({ t: "join", name })) els.joinInput.value = "";
+    if (send({ t: "join", name })) {
+      autoRevealPending = true;
+      els.joinInput.value = "";
+    }
   });
 
   els.addForm.addEventListener("submit", (e) => {

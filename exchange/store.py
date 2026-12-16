@@ -186,7 +186,13 @@ class ExchangeStore:
         self._state.revealed.add(participant_id)
         self._notify()
         self._repository.save(self._state)
-        self._audit_event("reveal", name=participant.name)
+        receiver_id = self._state.assignments.get(participant_id)
+        receiver = next(
+            (p for p in self._state.participants if p.id == receiver_id), None
+        )
+        self._audit_event(
+            "reveal", name=participant.name, to=receiver.name if receiver else "?"
+        )
 
     def reset(self) -> None:
         self._state = ExchangeState()
