@@ -1,0 +1,189 @@
+from __future__ import annotations
+
+import random
+import uuid
+from collections.abc import Callable
+from pathlib import Path
+
+from .assignment import random_derangement
+from .models import ExchangeState, Participant
+from .repository import ExchangeRepository
+
+MAX_NAME_LENGTH = 40
+
+
+class DuplicateNameError(ValueError):
+    """Raised when a participant name is already taken."""
+
+
+class ExchangeStore:
+    """Single source of truth for the exchange.
+
+    Enforces domain rules (unique names, no self-assignment) and notifies
+    subscribers whenever the state changes. Persistence is delegated to the
+    repository.
+    """
+
+    def __init__(
+        self,
+        repository: ExchangeRepository,
+        rng: random.Random | None = None,
+    ) -> None:
+        self._repository = repository
+        self._rng = rng or random.SystemRandom()
+        self._state = repository.load()
+        self._listeners: list[Callable[[ExchangeState], None]] = []
+        if len(self._state.participants) >= 2 and not self._state.assignments:
+            self._regenerate()
+            repository.save(self._state)
+
+    # -- subscriptions -----------------------------------------------------
+
+    def subscribe(self, listener: Callable[[ExchangeState], None]) -> None:
+        self._listeners.append(listener)
+
+    def state(self) -> ExchangeState:
+        return self._state
+
+    # -- commands ------------------------------------------------------------
+
+    def join(self, name: str, client_id: str) -> Participant:
+        """Register the calling client as a participant (its own identity).
+
+        Idempotent per client: rejoins return the existing self participant.
+        If the client previously added this name on behalf of someone else,
+        that entry is promoted to self instead of failing as a duplicate.
+        """
+        existing = self._find_self(client_id)
+        if existing is not None:
+            return existing
+
+        cleaned = self.normalize_name(name)
+        # A managed entry (added on behalf of someone else) can be claimed
+        # by its real owner joining from any device.
+        managed = next(
+            (
+                p
+                for p in self._state.participants
+                if not p.is_self and p.name.casefold() == cleaned.casefold()
+            ),
+            None,
+        )
+        if managed is not None:
+            claimed = Participant(
+                id=managed.id,
+                name=managed.name,
+                client_id=client_id,
+                is_self=True,
+            )
+            self._state.participants[
+                self._state.participants.index(managed)
+            ] = claimed
+            # Claiming does not change the roster: keep the draw and the
+            # revealed flags untouched.
+            self._persist()
+            return claimed
+
+        return self._add(cleaned, client_id, is_self=True)
+
+    def add_participant(self, name: str, client_id: str) -> Participant:
+        """Register an extra participant managed by the calling client."""
+        return self._add(name, client_id, is_self=False)
+
+    def remove_participant(self, participant_id: str, client_id: str) -> None:
+        participant = next(
+            (p for p in self._state.participants if p.id == participant_id), None
+        )
+        if participant is None:
+            return
+        if participant.is_self and participant.client_id != client_id:
+            raise ValueError("Solo esa persona puede quitarse del intercambio.")
+        self._state.participants = [
+            p for p in self._state.participants if p.id != participant_id
+        ]
+        self._commit()
+
+    def leave(self, client_id: str) -> None:
+        """Remove every participant owned by the calling client."""
+        self._state.participants = [
+            p for p in self._state.participants if p.client_id != client_id
+        ]
+        self._commit()
+
+    def reshuffle(self) -> None:
+        self._commit()
+
+    def mark_revealed(self, participant_id: str, client_id: str) -> None:
+        """Mark a participant's assignment as seen (self only, once)."""
+        participant = next(
+            (p for p in self._state.participants if p.id == participant_id), None
+        )
+        if (
+            participant is None
+            or not participant.is_self
+            or participant.client_id != client_id
+        ):
+            raise ValueError("No puedes revelar la asignación de otra persona.")
+        if participant_id not in self._state.assignments:
+            raise ValueError("El sorteo aún no está listo.")
+        self._state.revealed.add(participant_id)
+        self._notify()
+        self._repository.save(self._state)
+
+    def reset(self) -> None:
+        self._state = ExchangeState()
+        self._notify()
+        self._repository.save(self._state)
+
+    # -- internals -------------------------------------------------------------
+
+    @staticmethod
+    def normalize_name(name: str) -> str:
+        cleaned = " ".join(name.split())
+        if not cleaned:
+            raise ValueError("El nombre no puede estar vacío.")
+        if len(cleaned) > MAX_NAME_LENGTH:
+            raise ValueError(f"El nombre no puede superar {MAX_NAME_LENGTH} caracteres.")
+        return cleaned
+
+    def _add(self, name: str, client_id: str, is_self: bool) -> Participant:
+        cleaned = self.normalize_name(name)
+        if any(p.name.casefold() == cleaned.casefold() for p in self._state.participants):
+            raise DuplicateNameError(f"«{cleaned}» ya está en el intercambio.")
+        participant = Participant(
+            id=uuid.uuid4().hex[:12],
+            name=cleaned,
+            client_id=client_id,
+            is_self=is_self,
+        )
+        self._state.participants.append(participant)
+        self._commit()
+        return participant
+
+    def _find_self(self, client_id: str) -> Participant | None:
+        return next(
+            (
+                p
+                for p in self._state.participants
+                if p.client_id == client_id and p.is_self
+            ),
+            None,
+        )
+
+    def _regenerate(self) -> None:
+        ids = [p.id for p in self._state.participants]
+        self._state.assignments = random_derangement(ids, self._rng)
+        # A new draw means new secrets: everyone may reveal again.
+        self._state.revealed.clear()
+
+    def _commit(self) -> None:
+        self._regenerate()
+        self._persist()
+
+    def _persist(self) -> None:
+        self._notify()
+        self._repository.save(self._state)
+
+    def _notify(self) -> None:
+        for listener in self._listeners:
+            listener(self._state)

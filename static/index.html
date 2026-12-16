@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Intercambio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css?v=12" />
+</head>
+<body>
+  <div class="background" aria-hidden="true">
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <div class="blob blob-3"></div>
+    <div class="snow" id="snow"></div>
+  </div>
+
+  <main class="app">
+    <div class="lights" id="lights" aria-hidden="true"></div>
+    <header class="brand">
+      <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="8" width="18" height="4" rx="1" />
+        <path d="M12 8v13" />
+        <path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+        <path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5" />
+      </svg>
+      <h1>Intercambio</h1>
+      <p class="tagline">Sorteo de regalos en tiempo real</p>
+    </header>
+
+    <!-- Vista: unirse -->
+    <section id="joinView" class="card">
+      <h2>¿Quién eres?</h2>
+      <p class="muted">Toca tu nombre para unirte al sorteo.</p>
+
+      <div id="claimable" class="claimable hidden">
+        <div id="claimChips" class="chips chips-join"></div>
+      </div>
+
+      <p id="noClaimHint" class="muted hidden" style="margin-top: 14px">
+        Tu nombre no aparece en la lista — pídele al organizador que te agregue.
+      </p>
+
+      <form id="joinForm" class="name-form" autocomplete="off">
+        <input
+          id="joinInput"
+          type="text"
+          maxlength="40"
+          placeholder="Tu nombre"
+          required
+          aria-label="Tu nombre"
+        />
+        <button type="submit" class="btn btn-primary">Unirme</button>
+      </form>
+    </section>
+
+    <!-- Vista principal -->
+    <section id="mainView" class="card hidden">
+      <div class="participants-head">
+        <h2>Participantes <span id="participantCount" class="count">0</span></h2>
+        <div class="controls">
+          <button id="reshuffleBtn" class="btn btn-ghost" type="button" title="Volver a sortear">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></svg>
+            Re-sortear
+          </button>
+          <button id="resetBtn" class="btn btn-ghost btn-danger" type="button" title="Borrar todo el intercambio">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+            Reiniciar
+          </button>
+          <button id="leaveBtn" class="btn btn-ghost" type="button" title="Salir del intercambio">
+            Salir
+          </button>
+        </div>
+      </div>
+
+      <div id="participants" class="chips" aria-live="polite"></div>
+
+      <p id="hint" class="hint"></p>
+
+      <form id="addForm" class="name-form name-form-inline" autocomplete="off">
+        <input
+          id="addInput"
+          type="text"
+          maxlength="40"
+          placeholder="Agregar otro participante"
+          aria-label="Agregar otro participante"
+        />
+        <button type="submit" class="btn btn-secondary">Agregar</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Modal: revelación de asignación -->
+  <div id="revealModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card reveal-card">
+      <p class="modal-kicker">Le darás tu regalo a</p>
+      <h2 id="revealName" class="reveal-name"></h2>
+      <p class="modal-sub">¡Que sea una gran sorpresa!</p>
+      <button id="revealClose" class="btn btn-primary" type="button">Entendido</button>
+    </div>
+  </div>
+
+  <!-- Modal: ya reveló su asignación -->
+  <div id="seenModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <p class="modal-kicker">Asignación revelada</p>
+      <h2 class="reveal-name">¡Ya lo sabías!</h2>
+      <p class="modal-sub">Ya descubriste a quién le darás tu regalo.</p>
+      <div class="modal-actions">
+        <button id="seenAgain" class="btn btn-secondary" type="button">Ver de nuevo</button>
+        <button id="seenClose" class="btn btn-primary" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: información de otro participante -->
+  <div id="infoModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <p class="modal-kicker">Asignación secreta</p>
+      <h2 id="infoName" class="reveal-name"></h2>
+      <p class="modal-sub">Solo esa persona puede descubrir a quién le toca dar su regalo.</p>
+      <button id="infoClose" class="btn btn-primary" type="button">Cerrar</button>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <div id="connBadge" class="conn-badge hidden">Reconectando…</div>
+
+  <script src="/static/app.js?v=12"></script>
+</body>
+</html>
