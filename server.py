@@ -13,7 +13,22 @@ from exchange.store import ExchangeStore
 BASE_DIR = Path(__file__).resolve().parent
 STATIC_DIR = BASE_DIR / "static"
 STATE_FILE = BASE_DIR / "state.json"
+ROSTER_FILE = BASE_DIR / "participantes.txt"
 DEFAULT_PORT = 8000
+
+
+def load_roster(path: Path) -> list[str]:
+    """Read participant names from the roster file (one per line).
+
+    Blank lines and lines starting with ``#`` are ignored.
+    """
+    if not path.exists():
+        return []
+    return [
+        line.strip()
+        for line in path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.lstrip().startswith("#")
+    ]
 
 
 @web.middleware
@@ -26,6 +41,7 @@ async def no_cache(request: web.Request, handler) -> web.StreamResponse:
 
 def create_app() -> web.Application:
     store = ExchangeStore(ExchangeRepository(STATE_FILE))
+    store.sync_roster(load_roster(ROSTER_FILE))
     gateway = ExchangeGateway(store)
 
     app = web.Application(middlewares=[no_cache])

@@ -113,6 +113,34 @@ class ExchangeStore:
     def reshuffle(self) -> None:
         self._commit()
 
+    def sync_roster(self, names: list[str]) -> None:
+        """Ensure every name exists as a claimable participant.
+
+        Missing names are added as managed entries; existing participants
+        (claimed or not) are left untouched. Blank/invalid lines are skipped.
+        """
+        existing = {p.name.casefold() for p in self._state.participants}
+        added = False
+        for raw in names:
+            try:
+                cleaned = self.normalize_name(raw)
+            except ValueError:
+                continue
+            if cleaned.casefold() in existing:
+                continue
+            self._state.participants.append(
+                Participant(
+                    id=uuid.uuid4().hex[:12],
+                    name=cleaned,
+                    client_id="",
+                    is_self=False,
+                )
+            )
+            existing.add(cleaned.casefold())
+            added = True
+        if added:
+            self._commit()
+
     def release_names(self) -> None:
         """Free every claimed name back to the pool and redraw the sort."""
         self._state.participants = [
