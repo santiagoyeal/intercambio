@@ -14,6 +14,7 @@
     participantCount: document.getElementById("participantCount"),
     hint: document.getElementById("hint"),
     reshuffleBtn: document.getElementById("reshuffleBtn"),
+    releaseBtn: document.getElementById("releaseBtn"),
     resetBtn: document.getElementById("resetBtn"),
     leaveBtn: document.getElementById("leaveBtn"),
     revealModal: document.getElementById("revealModal"),
@@ -297,23 +298,31 @@
   els.reshuffleBtn.addEventListener("click", () => send({ t: "reshuffle" }));
   els.leaveBtn.addEventListener("click", () => send({ t: "leave" }));
 
-  const resetLabel = els.resetBtn.innerHTML;
-  let resetArmTimer = null;
-  els.resetBtn.addEventListener("click", () => {
-    if (els.resetBtn.dataset.armed) {
-      clearTimeout(resetArmTimer);
-      delete els.resetBtn.dataset.armed;
-      els.resetBtn.innerHTML = resetLabel;
-      send({ t: "reset" });
-      return;
-    }
-    els.resetBtn.dataset.armed = "1";
-    els.resetBtn.textContent = "¿Seguro? Pulsa otra vez";
-    resetArmTimer = setTimeout(() => {
-      delete els.resetBtn.dataset.armed;
-      els.resetBtn.innerHTML = resetLabel;
-    }, 3500);
-  });
+  function armButton(btn, armedText, action) {
+    const label = btn.innerHTML;
+    btn.addEventListener("click", () => {
+      if (btn.dataset.armed) {
+        clearTimeout(btn._armTimer);
+        delete btn.dataset.armed;
+        btn.innerHTML = label;
+        action();
+        return;
+      }
+      btn.dataset.armed = "1";
+      btn.textContent = armedText;
+      btn._armTimer = setTimeout(() => {
+        delete btn.dataset.armed;
+        btn.innerHTML = label;
+      }, 3500);
+    });
+  }
+
+  armButton(els.releaseBtn, "¿Liberar nombres?", () =>
+    send({ t: "release" })
+  );
+  armButton(els.resetBtn, "¿Seguro? Pulsa otra vez", () =>
+    send({ t: "reset" })
+  );
 
   // ---------- utilidades ----------
 

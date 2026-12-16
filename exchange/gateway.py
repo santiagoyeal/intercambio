@@ -73,6 +73,8 @@ class ExchangeGateway:
                 self._store.leave(self._clients.get(ws, ""))
             elif kind == "reshuffle":
                 self._store.reshuffle()
+            elif kind == "release":
+                self._store.release_names()
             elif kind == "reveal":
                 self._store.mark_revealed(
                     str(message.get("participantId", "")), client_id

@@ -113,6 +113,14 @@ class ExchangeStore:
     def reshuffle(self) -> None:
         self._commit()
 
+    def release_names(self) -> None:
+        """Free every claimed name back to the pool and redraw the sort."""
+        self._state.participants = [
+            Participant(id=p.id, name=p.name, client_id="", is_self=False)
+            for p in self._state.participants
+        ]
+        self._commit()
+
     def mark_revealed(self, participant_id: str, client_id: str) -> None:
         """Mark a participant's assignment as seen (self only, once)."""
         participant = next(

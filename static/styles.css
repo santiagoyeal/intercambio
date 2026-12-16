@@ -334,6 +334,11 @@ input[type="text"]:focus {
   color: var(--danger);
 }
 
+.btn[data-armed] {
+  color: var(--danger);
+  background: rgba(255, 107, 129, 0.12);
+}
+
 /* ---------- participantes ---------- */
 
 .participants-head {
