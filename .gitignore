@@ -2,5 +2,6 @@
 __pycache__/
 *.pyc
 state.json
+events.log
 server.log
 .DS_Store

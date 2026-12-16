@@ -6,6 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from .assignment import random_derangement
+from .audit import AuditLog
 from .models import ExchangeState, Participant
 from .repository import ExchangeRepository
 
@@ -28,9 +29,11 @@ class ExchangeStore:
         self,
         repository: ExchangeRepository,
         rng: random.Random | None = None,
+        audit: AuditLog | None = None,
     ) -> None:
         self._repository = repository
         self._rng = rng or random.SystemRandom()
+        self._audit = audit
         self._state = repository.load()
         self._listeners: list[Callable[[ExchangeState], None]] = []
         if len(self._state.participants) >= 2 and not self._state.assignments:
@@ -56,6 +59,7 @@ class ExchangeStore:
         """
         existing = self._find_self(client_id)
         if existing is not None:
+            self._audit_event("rejoin", name=existing.name, client=client_id)
             return existing
 
         cleaned = self.normalize_name(name)
@@ -82,9 +86,12 @@ class ExchangeStore:
             # Claiming does not change the roster: keep the draw and the
             # revealed flags untouched.
             self._persist()
+            self._audit_event("claim", name=claimed.name, client=client_id)
             return claimed
 
-        return self._add(cleaned, client_id, is_self=True)
+        participant = self._add(cleaned, client_id, is_self=True)
+        self._audit_event("join", name=participant.name, client=client_id)
+        return participant
 
     def add_participant(self, name: str, client_id: str) -> Participant:
         """Register an extra participant managed by the calling client."""
@@ -102,16 +109,29 @@ class ExchangeStore:
             p for p in self._state.participants if p.id != participant_id
         ]
         self._commit()
+        self._audit_event(
+            "remove", name=participant.name, by=client_id or "?"
+        )
 
     def leave(self, client_id: str) -> None:
         """Remove every participant owned by the calling client."""
+        removed = [
+            p for p in self._state.participants if p.client_id == client_id
+        ]
         self._state.participants = [
             p for p in self._state.participants if p.client_id != client_id
         ]
         self._commit()
+        if removed:
+            self._audit_event(
+                "leave",
+                client=client_id,
+                names=", ".join(p.name for p in removed),
+            )
 
     def reshuffle(self) -> None:
         self._commit()
+        self._audit_event("reshuffle")
 
     def sync_roster(self, names: list[str]) -> None:
         """Ensure every name exists as a claimable participant.
@@ -148,6 +168,7 @@ class ExchangeStore:
             for p in self._state.participants
         ]
         self._commit()
+        self._audit_event("release", count=len(self._state.participants))
 
     def mark_revealed(self, participant_id: str, client_id: str) -> None:
         """Mark a participant's assignment as seen (self only, once)."""
@@ -165,11 +186,13 @@ class ExchangeStore:
         self._state.revealed.add(participant_id)
         self._notify()
         self._repository.save(self._state)
+        self._audit_event("reveal", name=participant.name)
 
     def reset(self) -> None:
         self._state = ExchangeState()
         self._notify()
         self._repository.save(self._state)
+        self._audit_event("reset")
 
     # -- internals -------------------------------------------------------------
 
@@ -215,6 +238,10 @@ class ExchangeStore:
     def _commit(self) -> None:
         self._regenerate()
         self._persist()
+
+    def _audit_event(self, event: str, **fields: object) -> None:
+        if self._audit is not None:
+            self._audit.record(event, **fields)
 
     def _persist(self) -> None:
         self._notify()
