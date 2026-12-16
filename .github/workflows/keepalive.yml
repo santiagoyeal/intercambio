@@ -10,4 +10,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Wake Render
-        run: curl -fsS --max-time 90 "RENDER_URL" || true
+        run: curl -fsS --max-time 90 "https://intercambio-00wv.onrender.com/" || true
