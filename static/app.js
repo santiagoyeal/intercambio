@@ -29,6 +29,9 @@
     claimable: document.getElementById("claimable"),
     claimChips: document.getElementById("claimChips"),
     noClaimHint: document.getElementById("noClaimHint"),
+    joinProgress: document.getElementById("joinProgress"),
+    mainProgress: document.getElementById("mainProgress"),
+    myAssignment: document.getElementById("myAssignment"),
     toasts: document.getElementById("toasts"),
     connBadge: document.getElementById("connBadge"),
   };
@@ -106,6 +109,21 @@
     renderClaimable(participants);
     els.joinForm.classList.toggle("hidden", participants.length > 0);
     els.hint.textContent = hintFor(participants.length, assignmentsReady);
+
+    const joinedCount = participants.filter((p) => p.is_self === true).length;
+    const revealedCount = participants.filter((p) => p.revealed).length;
+    els.joinProgress.textContent = participants.length
+      ? `${joinedCount} de ${participants.length} ${participants.length === 1 ? "persona ya entró" : "personas ya entraron"}`
+      : "";
+    els.mainProgress.textContent = participants.length
+      ? `${revealedCount} de ${participants.length} ya ${participants.length === 1 ? "reveló" : "revelaron"} su nombre`
+      : "";
+    if (you && you.revealed && you.recipient) {
+      els.myAssignment.textContent = `Le darás tu regalo a ${you.recipient.name}`;
+      els.myAssignment.classList.remove("hidden");
+    } else {
+      els.myAssignment.classList.add("hidden");
+    }
 
     const joined = Boolean(you);
     els.joinView.classList.toggle("hidden", joined);

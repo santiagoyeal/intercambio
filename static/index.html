@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/styles.css?v=14" />
+  <link rel="stylesheet" href="/static/styles.css?v=15" />
 </head>
 <body>
   <div class="background" aria-hidden="true">
@@ -37,6 +37,7 @@
     <section id="joinView" class="card">
       <h2>¿Quién eres?</h2>
       <p class="muted">Toca tu nombre para unirte al sorteo.</p>
+      <p id="joinProgress" class="progress"></p>
 
       <div id="claimable" class="claimable hidden">
         <div id="claimChips" class="chips chips-join"></div>
@@ -84,7 +85,9 @@
 
       <div id="participants" class="chips" aria-live="polite"></div>
 
+      <p id="mainProgress" class="progress"></p>
       <p id="hint" class="hint"></p>
+      <p id="myAssignment" class="my-assignment hidden"></p>
 
       <form id="addForm" class="name-form name-form-inline" autocomplete="off">
         <input
@@ -136,6 +139,6 @@
 
   <div id="connBadge" class="conn-badge hidden">Reconectando…</div>
 
-  <script src="/static/app.js?v=14"></script>
+  <script src="/static/app.js?v=15"></script>
 </body>
 </html>

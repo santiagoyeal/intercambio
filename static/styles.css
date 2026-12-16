@@ -497,6 +497,26 @@ input[type="text"]:focus {
   min-height: 1.2em;
 }
 
+.progress {
+  margin: 10px 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--accent-2);
+  min-height: 1.2em;
+}
+
+.my-assignment {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--gold);
+  background: rgba(255, 209, 102, 0.1);
+  border: 1px solid rgba(255, 209, 102, 0.3);
+}
+
 .claimable {
   margin-bottom: 22px;
 }
